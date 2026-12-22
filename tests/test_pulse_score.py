@@ -75,3 +75,12 @@ def test_unlisted_position_goes_by_height():
                        "height": [74, 79, 83, 73, 84, None]})
     assert ps.position_group(df).tolist() == [
         "Guard", "Forward", "Center", "Guard", "Center", "Forward"]
+
+
+def test_part_timers_do_not_move_anyone_elses_grade():
+    regulars = pd.DataFrame({"season": 2024, "group": "Guard", "schedule": 0.0,
+                             "minutes": 500, "pts40": range(100)})
+    part_timers = regulars.assign(minutes=60, pts40=50)
+    alone = ps.grade_stat(regulars, "pts40")
+    mixed = ps.grade_stat(pd.concat([regulars, part_timers], ignore_index=True), "pts40")
+    assert mixed[:100].tolist() == alone.tolist()

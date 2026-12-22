@@ -4,9 +4,12 @@ import streamlit as st
 
 from cards import headline, pillar_chart, stat_chart
 from common import (
+    MIN_MINUTES,
     PILLARS,
+    REGULAR_MINUTES,
     band,
     load_table,
+    minutes_played,
     partial_season_note,
     season_label,
     season_picker,
@@ -23,7 +26,8 @@ players = load_table(f"players_{season}")
 graded = players.dropna(subset=["score"]).reset_index(drop=True)
 
 if graded.empty:
-    st.info(f"Nobody has played the 150 minutes a grade needs in {season_label(season)} yet.")
+    st.info(f"Nobody has played the {MIN_MINUTES} minutes a grade needs in "
+            f"{season_label(season)} yet.")
     st.stop()
 
 team = team_picker(graded["team"].unique(), second, key="player_team")
@@ -39,6 +43,9 @@ if row["score_paper"] != row["score_paper"]:
     st.caption("No on-paper score: this player had no graded season last year and no "
                "recruiting star rating.")
 partial_season_note(season)
+if minutes_played(row) < REGULAR_MINUTES:
+    st.caption(f"Small sample: about {minutes_played(row):.0f} minutes so far. Treat this score as "
+               "rough.")
 
 st.subheader("Five pillars")
 pillar_chart(row, key="player_pillars")
@@ -54,8 +61,9 @@ positions = middle.multiselect("Position", ["Guard", "Forward", "Center"],
                                placeholder="All positions")
 conferences = right.multiselect("Conference", sorted(graded["conference"].unique()),
                                 placeholder="All conferences")
-board = graded.assign(gap=graded["score"].round() - graded["score_paper"].round(),
-                      band=graded["score"].map(lambda v: band(v)[0]))
+regulars = graded[minutes_played(graded) >= REGULAR_MINUTES]
+board = regulars.assign(gap=regulars["score"].round() - regulars["score_paper"].round(),
+                      band=regulars["score"].map(lambda v: band(v)[0]))
 if positions:
     board = board[board["position"].isin(positions)]
 if conferences:
@@ -75,3 +83,4 @@ st.dataframe(
         **{p: st.column_config.NumberColumn(p, format="%.0f") for p in PILLARS},
     },
 )
+st.caption(f"Players with at least {REGULAR_MINUTES} minutes.")

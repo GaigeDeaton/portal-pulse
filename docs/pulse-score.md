@@ -18,6 +18,11 @@ near the top of that file.
    Players with no listed position go in the group whose typical height is closest.
 5. **Pillars and score.** Weighted averages, nothing else.
 
+**Minutes.** A player gets a score at 50 minutes. Below that, scores say almost nothing about how
+the player does next: their correlation with next season's score is 0.15, against about 0.4 from 50 to
+150 minutes and 0.64 above 600. Scores under 150 minutes are marked as rough. They aren't used
+for the yardstick, team scores, on-paper scores or the leaderboard.
+
 | Percentile | 1st | 8th | 17th | 30th | 50th | 75th | 90th | 97th | 99.3rd | 99.8th | 99.95th |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Grade | 50 | 60 | 65 | 70 | 75 | 80 | 85 | 90 | 94 | 97 | 99 |

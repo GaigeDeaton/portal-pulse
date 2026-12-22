@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from common import load_table, partial_season_note, season_picker
+from common import load_table, minutes_played, partial_season_note, season_picker
 
 BASIC = {"mpg": "Min", "ppg": "Pts", "rpg": "Reb", "apg": "Ast", "spg": "Stl", "bpg": "Blk",
          "topg": "TO", "fg_pct": "FG%", "three_pct": "3P%", "ft_pct": "FT%"}
@@ -36,7 +36,7 @@ if search:
     pool = pool[pool["player"].str.contains(search.strip(), case=False, regex=False)]
 pool = pool[pool["mpg"] >= minutes]
 if not teams and not search:
-    pool = pool[pool["mpg"] * pool["games"] >= LEADER_MINUTES]
+    pool = pool[minutes_played(pool) >= LEADER_MINUTES]
 
 view = st.segmented_control("Stats", ["Per game", "Advanced"], default="Per game")
 columns = ADVANCED if view == "Advanced" else BASIC

@@ -22,7 +22,8 @@ import pandas as pd
 # ---------------------------------------------------------------- settings
 
 YARDSTICK = (2021, 2026)  # completed seasons that every grade is measured against
-MIN_MINUTES = 150         # players below this are not graded
+MIN_MINUTES = 50          # players below this are not graded
+REGULAR_MINUTES = 150     # the yardstick, on-paper and team scores only use players above this
 STEADY_MINUTES = 100      # how strongly small samples are pulled toward average
 MIN_ZONE_ATTEMPTS = 15    # a shot zone counts only with this many attempts...
 MIN_ZONE_SHARE = 0.10     # ...that also make up this share of the player's shots
@@ -180,7 +181,7 @@ def add_rates(df):
     df["ft_pct"] = steady_pct(df, "ftm", "fta", prior=15)
 
     # Remove the part of net rating and win shares that comes from being on a strong team
-    ref = df[in_yardstick(df) & (df["minutes"] >= MIN_MINUTES)]
+    ref = df[in_yardstick(df) & (df["minutes"] >= REGULAR_MINUTES)]
     for stat in ("net", "ws40"):
         slope = np.polyfit(ref["team_net"], ref[stat], 1)[0]
         df[stat] = df[stat] - slope * (df["team_net"] - ref["team_net"].mean())
@@ -194,7 +195,7 @@ def add_rates(df):
 def steady_pct(df, made, attempts, prior):
     """Shooting percentage with `prior` average attempts mixed in, so 3-for-4 isn't 75%."""
     m, a = df[made].fillna(0), df[attempts].fillna(0)
-    ref = in_yardstick(df) & (df["minutes"] >= MIN_MINUTES)
+    ref = in_yardstick(df) & (df["minutes"] >= REGULAR_MINUTES)
     totals = pd.DataFrame({"m": m, "a": a, "group": df["group"]})[ref].groupby("group").sum()
     average = df["group"].map(totals["m"] / totals["a"])
     return 100 * (m + prior * average) / (a + prior)
@@ -241,7 +242,7 @@ def grade_stat(df, stat, effect=SCHEDULE_EFFECT):
     base = stat.split("_acc")[0].split("_vol")[0]
     out = pd.Series(np.nan, index=df.index)
     for _, g in df.groupby("group"):
-        ref = g[in_yardstick(g)]
+        ref = g[in_yardstick(g) & (g["minutes"] >= REGULAR_MINUTES)]
         value = sign * g[stat].astype(float)
         mean, spread = value[ref.index].mean(), value[ref.index].std()
         if stat not in NOT_SCHEDULE_ADJUSTED:
@@ -264,7 +265,7 @@ def stat_weights(pillar, group):
 def grade_players(df, effect=SCHEDULE_EFFECT):
     """Add a grade for every stat, every pillar, and the overall score."""
     df = df[df["minutes"] >= MIN_MINUTES].copy()
-    ref = df[in_yardstick(df)]
+    ref = df[in_yardstick(df) & (df["minutes"] >= REGULAR_MINUTES)]
     df["schedule"] = zscore(df, "opp_elo", ref).clip(-2, 2)
 
     for stat in STATS:
@@ -440,6 +441,8 @@ def compute(con):
     """Everything the export needs: player grades (actual and on paper) and team scores."""
     raw = add_rates(load_players(con))
     graded = grade_players(raw)
-    paper, notes = on_paper(con, graded, raw)
+    # Part-timers get a grade of their own, but it's too noisy to build other scores on
+    regulars = graded[graded["minutes"] >= REGULAR_MINUTES]
+    paper, notes = on_paper(con, regulars, raw)
     return {"raw": raw, "players": graded, "paper": paper,
-            "teams": score_teams(graded, paper), "notes": notes}
+            "teams": score_teams(regulars, paper), "notes": notes}

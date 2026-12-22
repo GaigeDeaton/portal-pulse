@@ -64,6 +64,16 @@ PILLARS = {
 }
 
 
+# Same as MIN_MINUTES and REGULAR_MINUTES in scripts/pulse_score.py
+MIN_MINUTES = 50
+REGULAR_MINUTES = 150
+
+
+def minutes_played(players):
+    """Season minutes, worked back from the per-game average."""
+    return players["mpg"] * players["games"]
+
+
 # The cache keeps files in memory for 10 minutes, so new data shows up soon after a push.
 @st.cache_data(ttl=600)
 def load_table(name):
