@@ -62,3 +62,25 @@ def test_benchmark_leaves_out_the_current_season():
 def test_check_blocks_raw_ids():
     with pytest.raises(ValueError, match="raw ID"):
         tables.check({"players_2026": pd.DataFrame({"athleteId": [1]})}, {})
+
+
+def test_player_table_keeps_the_whole_roster():
+    stats = ["minutes", "points", "reb", "assists", "steals", "blocks", "turnovers", "fgm", "fga",
+             "fg3m", "fg3a", "ftm", "fta", *tables.PLAYER_STATS]
+    grades = [*tables.PILLAR_WEIGHTS, "score", *(f"g_{s}" for s in tables.STATS)]
+    keys = {"season": 2022, "teamId": 1}
+    about = {"team": "Home", "conference": "Big"}
+    raw = pd.DataFrame([{**keys, **about, "athleteId": 1, "name": "Al Bench", "group": "Guard",
+                         "position": "Guard", "games": 2, **dict.fromkeys(stats, 4.0)}])
+    raw = raw.drop(columns=["mpg", "ppg", "rpg", "apg", "spg", "bpg", "topg", "fg_pct",
+                            "three_pct", "ft_pct_raw"])
+    graded = pd.DataFrame(columns=["season", "teamId", "athleteId", *grades]).astype(float)
+    paper = pd.DataFrame([{**keys, **about, "athleteId": i, "name": name, "path": "Freshman",
+                           **dict.fromkeys(grades, 70.0)}
+                          for i, name in ((1, "Al Bench"), (2, "Bo Injured"))])
+    positions = pd.DataFrame({"season": [2022], "athleteId": [2], "position": ["Center"]})
+    result = tables.player_table({"raw": raw, "players": graded, "paper": paper}, positions)
+    rows = result.set_index("player")
+    assert rows["games"].to_dict() == {"Al Bench": 2, "Bo Injured": 0}
+    assert rows.loc["Al Bench", "mpg"] == 2
+    assert rows.loc["Bo Injured", ["team", "position"]].tolist() == ["Home", "Center"]
