@@ -79,6 +79,8 @@ select t.season, t.teamId, t.team, t.conference, t.wins, t.losses, t.pace,
          / t.teamStats_threePointFieldGoals_attempted as three_pct,
        100.0 * t.teamStats_threePointFieldGoals_attempted
          / t.teamStats_fieldGoals_attempted as three_rate,
+       100.0 * t.teamStats_freeThrows_made / t.teamStats_freeThrows_attempted as ft_pct,
+       100.0 * t.teamStats_freeThrows_attempted / t.teamStats_fieldGoals_attempted as ft_rate,
        100.0 * t.teamStats_rebounds_offensive
          / (t.teamStats_rebounds_offensive + t.opponentStats_rebounds_defensive) as orb_pct,
        100.0 * t.teamStats_rebounds_defensive
