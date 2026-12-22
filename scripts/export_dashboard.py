@@ -7,7 +7,7 @@ Runs on the Mac after the daily lake rebuild:
 
 What it does
 1. Opens lake.duckdb read-only, so it can never change the lake.
-2. Builds four small summary files (see README, "Data files").
+2. Builds four small summary files (described in docs/data.md).
 3. Checks them. If anything looks wrong it stops, and yesterday's files stay live.
 4. With --push, commits only those files and pushes to GitHub. Streamlit then redeploys.
 

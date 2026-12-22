@@ -3,8 +3,19 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import (AMBER, CHART_CONFIG, CHART_LAYOUT, GRID, MINT, MINT_WHITE, NAVY, SLATE,
-                    load_meta, load_table, season_label)
+from common import (
+    AMBER,
+    CHART_CONFIG,
+    CHART_LAYOUT,
+    GRID,
+    MINT,
+    MINT_WHITE,
+    NAVY,
+    SLATE,
+    load_meta,
+    load_table,
+    season_label,
+)
 
 # Each group keeps the same color everywhere
 GROUPS = {"Returning": MINT, "Transfers": AMBER, "Freshmen": MINT_WHITE, "Other": SLATE}

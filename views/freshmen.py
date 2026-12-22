@@ -3,8 +3,19 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import (AMBER, CHART_CONFIG, CHART_LAYOUT, GRID, MINT, NAVY, PAPER, RANGE,
-                    load_meta, load_table, season_label)
+from common import (
+    AMBER,
+    CHART_CONFIG,
+    CHART_LAYOUT,
+    GRID,
+    MINT,
+    NAVY,
+    PAPER,
+    RANGE,
+    load_meta,
+    load_table,
+    season_label,
+)
 
 # What the reader picks -> the column in the data, and how to talk about it
 METRICS = {
