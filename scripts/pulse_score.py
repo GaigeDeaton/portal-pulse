@@ -39,8 +39,8 @@ BANDS = [(99, "GOAT"), (97, "Elite"), (94, "Dominant"), (90, "Great"), (85, "Goo
          (80, "Above average"), (70, "Average"), (65, "Just below average"),
          (60, "Concerning"), (50, "Bad"), (0, "Awful")]
 
-# PROVISIONAL: the pillar weights are still to be tuned.
-PILLAR_WEIGHTS = {"Scoring": 25, "Playmaking": 15, "Rebounding": 10, "Defense": 15, "Impact": 35}
+# Tuned on 2021-22 to 2024-25 and confirmed on 2025-26; see docs/pulse-score.md.
+PILLAR_WEIGHTS = {"Scoring": 30, "Playmaking": 15, "Rebounding": 5, "Defense": 20, "Impact": 30}
 
 # Weight of each stat inside its pillar. Steals and blocks depend on position (see below).
 STAT_WEIGHTS = {
@@ -208,8 +208,10 @@ def zscore(df, col, ref):
 # ---------------------------------------------------------------- steps 2 to 4: grades
 
 # How much one step (standard deviation) of schedule strength is worth, as a fraction of a
-# stat's own standard deviation. Measured from players who changed schools; see the docs.
-SCHEDULE_EFFECT = 0.20
+# stat's own standard deviation. Player rankings came out best with a bigger adjustment than
+# team scores did, so each has its own. See the docs.
+PLAYER_SCHEDULE = 0.30
+TEAM_SCHEDULE = 0.20
 
 
 def percentile_to_grade(pct):
@@ -236,7 +238,7 @@ def percentile_against(values, reference):
     return ((below + at_or_below) / 2 + 0.5) / (len(reference) + 1)
 
 
-def grade_stat(df, stat, effect=SCHEDULE_EFFECT):
+def grade_stat(df, stat, effect=PLAYER_SCHEDULE):
     """Grade one stat 0-100 against the yardstick, separately for each position group."""
     sign = -1 if stat in LOWER_IS_BETTER else 1
     base = stat.split("_acc")[0].split("_vol")[0]
@@ -262,7 +264,7 @@ def stat_weights(pillar, group):
     return weights
 
 
-def grade_players(df, effect=SCHEDULE_EFFECT):
+def grade_players(df, effect=PLAYER_SCHEDULE):
     """Add a grade for every stat, every pillar, and the overall score."""
     df = df[df["minutes"] >= MIN_MINUTES].copy()
     ref = df[in_yardstick(df) & (df["minutes"] >= REGULAR_MINUTES)]
@@ -442,7 +444,13 @@ def compute(con):
     raw = add_rates(load_players(con))
     graded = grade_players(raw)
     # Part-timers get a grade of their own, but it's too noisy to build other scores on
-    regulars = graded[graded["minutes"] >= REGULAR_MINUTES]
-    paper, notes = on_paper(con, regulars, raw)
+    paper, notes = on_paper(con, regulars(graded), raw)
+
+    for_teams = regulars(grade_players(raw, TEAM_SCHEDULE))
+    paper_for_teams, _ = on_paper(con, for_teams, raw)
     return {"raw": raw, "players": graded, "paper": paper,
-            "teams": score_teams(regulars, paper), "notes": notes}
+            "teams": score_teams(for_teams, paper_for_teams), "notes": notes}
+
+
+def regulars(graded):
+    return graded[graded["minutes"] >= REGULAR_MINUTES]

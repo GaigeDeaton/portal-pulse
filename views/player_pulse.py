@@ -17,8 +17,8 @@ from common import (
 )
 
 st.title("Player Pulse Score")
-st.markdown("Every player is graded against others at the same position. The pillar weights are "
-            "**provisional** and will be tuned.")
+st.markdown("Every player is graded against others at the same position. The score "
+            "measures production this season, not reputation or pro potential.")
 
 first, second, third = st.columns(3)
 season = season_picker(first)

@@ -26,9 +26,9 @@ st.subheader("What goes into a player's score")
 st.table(pd.DataFrame([{"Pillar": p, "Weight": f"{w}%", "Stats": ", ".join(stats.values())}
                        for p, (w, stats) in PILLARS.items()]).set_index("Pillar"))
 st.markdown("""
-The pillar weights are **provisional** and will be tuned against team results. Stats are adjusted
-for strength of schedule, and small samples are pulled toward average. A shot zone counts only if
-the player uses it, so a center who never shoots threes isn't marked down for it.
+The pillar weights were tuned on past seasons, using All-America teams and team results. Stats are
+adjusted for strength of schedule, and small samples are pulled toward average. A shot zone counts
+only if the player uses it, so a center who never shoots threes isn't marked down for it.
 
 **Teams** are the average of their players, weighted by minutes, then placed on the same scale
 using every team since 2020-21.
