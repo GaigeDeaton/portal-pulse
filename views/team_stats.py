@@ -8,8 +8,9 @@ COLUMNS = {
     "team": "Team", "conference": "Conference", "wins": "W", "losses": "L", "score": "Pulse",
     "net": "Net rating", "ortg": "Off. rating", "drtg": "Def. rating", "srs": "SRS",
     "pace": "Pace", "ppg": "Points", "opp_ppg": "Opp. points", "efg": "eFG%",
-    "opp_efg": "Opp. eFG%", "three_pct": "3P%", "three_rate": "3PA rate", "orb_pct": "Off. reb%",
-    "drb_pct": "Def. reb%", "tov_pct": "Turnover%", "opp_tov_pct": "Forced TO%",
+    "opp_efg": "Opp. eFG%", "three_pct": "3P%", "three_rate": "3PA rate", "ft_pct": "FT%",
+    "ft_rate": "FT rate", "orb_pct": "Off. reb%", "drb_pct": "Def. reb%",
+    "tov_pct": "Turnover%", "opp_tov_pct": "Forced TO%",
 }
 
 st.title("Team stats")
@@ -40,5 +41,6 @@ else:
         },
     )
 st.caption(f"{len(teams)} teams. Click a column name to sort. Ratings are points per 100 "
-           "possessions. SRS is scoring margin adjusted for schedule.")
+           "possessions. SRS is scoring margin adjusted for schedule. FT rate is free throws "
+           "attempted per 100 field goal attempts.")
 partial_season_note(season)

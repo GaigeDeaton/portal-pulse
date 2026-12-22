@@ -42,7 +42,7 @@ BANDS = [
 # Pillar weights in the overall score, and the stats inside each pillar. These repeat
 # scripts/pulse_score.py for display; tests/test_app.py checks that the two agree.
 PILLARS = {
-    "Scoring": (25, {
+    "Scoring": (30, {
         "g_ts": "True shooting", "g_efg": "Effective FG%", "g_ortg": "Offensive rating",
         "g_three": "Three-point shooting", "g_rim": "Rim finishing", "g_mid": "Mid-range",
         "g_ft_rate": "Getting to the line", "g_ft_pct": "Free throw %",
@@ -50,18 +50,28 @@ PILLARS = {
     "Playmaking": (15, {
         "g_ast_pct": "Assist rate", "g_tov_pct": "Ball security",
         "g_ast_usage": "Assists vs. usage", "g_ast40": "Assists per 40"}),
-    "Rebounding": (10, {
+    "Rebounding": (5, {
         "g_drb_pct": "Defensive rebound rate", "g_orb_pct": "Offensive rebound rate",
         "g_reb40": "Rebounds per 40", "g_tip40": "Tip-ins per 40"}),
-    "Defense": (15, {
+    "Defense": (20, {
         "g_drtg": "Defensive rating", "g_dws40": "Defensive win shares per 40",
         "g_stl40": "Steals per 40", "g_blk40": "Blocks per 40",
         "g_team_def": "Team shot defense", "g_pf40": "Avoiding fouls"}),
-    "Impact": (35, {
+    "Impact": (30, {
         "g_porpag": "Points over replacement", "g_ws40": "Win shares per 40",
         "g_net": "Net rating", "g_ows40": "Offensive win shares per 40",
         "g_min_share": "Share of minutes", "g_start_rate": "Starts"}),
 }
+
+
+# Same as MIN_MINUTES and REGULAR_MINUTES in scripts/pulse_score.py
+MIN_MINUTES = 50
+REGULAR_MINUTES = 150
+
+
+def minutes_played(players):
+    """Season minutes, worked back from the per-game average."""
+    return players["mpg"] * players["games"]
 
 
 # The cache keeps files in memory for 10 minutes, so new data shows up soon after a push.

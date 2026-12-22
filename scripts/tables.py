@@ -10,7 +10,6 @@ import pandas as pd
 from pulse_score import CLEAN_NAME, PILLAR_WEIGHTS, STATS, YARDSTICK, compute
 
 FIRST_SEASON = 2022     # 2021 is in the lake only as the "who was here last year" baseline
-LIST_MINUTES = 100      # players below this are left out of the stats tables
 FRESHMAN_MINUTES = 100  # usage and offensive rating are too noisy below this
 GROUPS = {"Returning": "returning_pct", "Transfers": "transfers_pct",
           "New to D1": "new_pct", "Other": "other_pct"}
@@ -22,10 +21,13 @@ PLAYER_STATS = ["mpg", "ppg", "rpg", "apg", "spg", "bpg", "topg", "fg_pct", "thr
                 "drb_pct", "ast_pct", "tov_pct"]
 
 
-def player_table(result):
-    """One row per player and season: stats, grades, and the on-paper version of each grade."""
+def player_table(result, positions):
+    """One row per player and season: stats, grades, and the on-paper version of each grade.
+
+    Includes everyone on the roster. Players who haven't appeared have 0 games and no stats.
+    """
     raw = result["raw"]
-    df = raw[(raw["minutes"] >= LIST_MINUTES) & (raw["season"] >= FIRST_SEASON)].copy()
+    df = raw[raw["season"] >= FIRST_SEASON].copy()
     per_game = {"mpg": "minutes", "ppg": "points", "rpg": "reb", "apg": "assists",
                 "spg": "steals", "bpg": "blocks", "topg": "turnovers"}
     for new, total in per_game.items():
@@ -38,9 +40,22 @@ def player_table(result):
     grades = [f"g_{s}" for s in STATS]
     parts = ["score", *PILLAR_WEIGHTS]
     df = df.merge(result["players"][keys + parts + grades], on=keys, how="left")
-    paper = result["paper"][[*keys, "path", *parts, *grades]]
+    about = ["name", "team", "conference"]
+    paper = result["paper"][[*keys, *about, "path", *parts, *grades]]
+    paper = paper[paper["season"] >= FIRST_SEASON]
     paper = paper.rename(columns={c: f"{c}_paper" for c in parts + grades})
-    df = df.merge(paper, on=keys, how="left")
+    df = df.merge(paper, on=keys, how="outer", suffixes=("", "_roster"))
+
+    # Players on the roster who haven't played get their details from the roster instead
+    for column in about:
+        df[column] = df[column].fillna(df[f"{column}_roster"])
+    listed = positions.drop_duplicates(["season", "athleteId"])
+    df = df.merge(listed, on=["season", "athleteId"], how="left", suffixes=("", "_listed"))
+    group = df["position_listed"].str.split().str[-1]  # "Point Guard" becomes "Guard"
+    df["group"] = df["group"].fillna(group.where(group.isin(["Guard", "Forward", "Center"])))
+    df["games"] = df["games"].fillna(0).astype(int)
+    # A few players are in the source twice under two IDs. Keep the entry with the real season.
+    df = df.sort_values("games", ascending=False).drop_duplicates(["season", "teamId", "name"])
 
     columns = ["season", "name", "team", "conference", "group", "path", "games", *PLAYER_STATS]
     for c in parts + grades:
@@ -64,6 +79,8 @@ select t.season, t.teamId, t.team, t.conference, t.wins, t.losses, t.pace,
          / t.teamStats_threePointFieldGoals_attempted as three_pct,
        100.0 * t.teamStats_threePointFieldGoals_attempted
          / t.teamStats_fieldGoals_attempted as three_rate,
+       100.0 * t.teamStats_freeThrows_made / t.teamStats_freeThrows_attempted as ft_pct,
+       100.0 * t.teamStats_freeThrows_attempted / t.teamStats_fieldGoals_attempted as ft_rate,
        100.0 * t.teamStats_rebounds_offensive
          / (t.teamStats_rebounds_offensive + t.opponentStats_rebounds_defensive) as orb_pct,
        100.0 * t.teamStats_rebounds_defensive
@@ -187,7 +204,9 @@ def build_tables(con):
     """Return ({file name: table}, facts about the export)."""
     params = {"first_season": FIRST_SEASON}
     result = compute(con)
-    players, teams = player_table(result), team_table(con, result)
+    positions = con.execute(
+        "select season, id as athleteId, position from d1_roster where position is not null").df()
+    players, teams = player_table(result, positions), team_table(con, result)
     rosters = con.execute(ROSTER_SQL, params).df()
     freshmen = (con.execute(FRESHMEN_SQL, {**params, "min_minutes": FRESHMAN_MINUTES}).df()
                 .sort_values(["season", "ranking", "player"]))

@@ -4,6 +4,8 @@ import streamlit as st
 
 from cards import headline, pillar_chart
 from common import (
+    MIN_MINUTES,
+    REGULAR_MINUTES,
     band,
     load_table,
     partial_season_note,
@@ -56,19 +58,25 @@ pillar_chart(row, key="team_pillars")
 
 st.subheader("The players behind it")
 roster = load_table(f"players_{season}")
-roster = roster[roster["team"] == team].sort_values("mpg", ascending=False)
+# Shorter labels so they fit the column
+roster["path"] = roster["path"].replace({"No track record": "Unrated",
+                                          "Recruit who barely played": "Recruit"})
+roster = roster[roster["team"] == team].sort_values(["mpg", "player"], ascending=[False, True])
 st.dataframe(
     roster.assign(gap=[show_gap(a, p) for a, p in zip(roster["score"], roster["score_paper"],
                                                       strict=True)])[
-        ["player", "position", "path", "mpg", "score", "score_paper", "gap"]],
-    hide_index=True, placeholder="n/a",
+        ["player", "position", "path", "games", "mpg", "score", "score_paper", "gap"]],
+    hide_index=True, placeholder="n/a", height="content",
     column_config={
         "player": "Player", "position": "Position", "path": "Came in as",
+        "games": "Games",
         "mpg": st.column_config.NumberColumn("Min/game", format="%.1f"),
         "score": st.column_config.NumberColumn("Actual", format="%.0f"),
         "score_paper": st.column_config.NumberColumn("On paper", format="%.0f"),
         "gap": "Gap",
     },
 )
-st.caption("Players need 150 minutes for a Pulse Score. Players with no Division I history or "
+st.caption("The full roster, including players who haven't appeared. Players need "
+           f"{MIN_MINUTES} minutes for an actual Pulse Score, and scores under {REGULAR_MINUTES} "
+           "minutes are rough. Players with no Division I history or "
            "recruiting rating have no on-paper score.")

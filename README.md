@@ -19,8 +19,8 @@ Every Division I men's basketball team and player, from 2021-22 to today.
 | Stats | Sortable team and player stats with season, conference, position and minutes filters |
 | Roster Lab | How any roster was built (returning players, transfers, newcomers), and how its freshmen compare with past recruits |
 
-The [Pulse Score method](docs/pulse-score.md) covers every stat, weight and test. The pillar
-weights are provisional. [Data files and definitions](docs/data.md) covers everything else.
+The [Pulse Score method](docs/pulse-score.md) covers every stat, weight and test, and
+[Data files and definitions](docs/data.md) covers everything else.
 
 ## How it works
 
