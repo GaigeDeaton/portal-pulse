@@ -1,0 +1,12 @@
+# Portal Pulse brand theme: navy background, mint accents.
+[theme]
+base = "dark"
+primaryColor = "#2DD4A7"
+backgroundColor = "#0E1A2B"
+secondaryBackgroundColor = "#16263B"
+textColor = "#F5F7FA"
+linkColor = "#6CCFB3"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+
+[browser]
+gatherUsageStats = false
