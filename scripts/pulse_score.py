@@ -23,7 +23,7 @@ import pandas as pd
 
 YARDSTICK = (2021, 2026)  # completed seasons that every grade is measured against
 MIN_MINUTES = 50          # players below this are not graded
-REGULAR_MINUTES = 150     # the yardstick, on-paper and team scores only use players above this
+REGULAR_MINUTES = 150     # the yardstick and team scores only use players above this
 STEADY_MINUTES = 100      # how strongly small samples are pulled toward average
 MIN_ZONE_ATTEMPTS = 15    # a shot zone counts only with this many attempts...
 MIN_ZONE_SHARE = 0.10     # ...that also make up this share of the player's shots
@@ -311,10 +311,10 @@ with ros as (
     from d1_player_stats p
     where not exists (select 1 from d1_roster r where r.id = p.athleteId and r.season = p.season)
 )
-select ros.*, c.stars, c.season - 1 - c.year as years_since_class
+select ros.*, c.stars, c.class_rank, c.season - 1 - c.year as years_since_class
 from (select *, {CLEAN_NAME.format("name")} as pname from ros) ros
 left join lateral (
-    select stars, year, ros.season as season from recruiting_players k
+    select stars, ranking as class_rank, year, ros.season as season from recruiting_players k
     where k.committedTo_id = ros.teamId and k.year between ros.season - 2 and ros.season - 1
       and (k.athleteId = ros.athleteId or {CLEAN_NAME.format("k.name")} = ros.pname)
     order by k.year desc limit 1
@@ -331,26 +331,48 @@ def conference_strength(con):
     """).df()
 
 
-def on_paper(con, graded, raw):
+# Each player's national recruiting rank, best one if they are listed twice
+RECRUITS_SQL = """
+select athleteId, min(ranking) as recruit_rank from recruiting_players
+where athleteId is not null group by 1
+"""
+
+# What the preseason models look at. Each one earned its place by improving predictions of
+# later seasons; year in school and height were tested too and added nothing.
+BEFORE_SEASON = [*PILLAR_WEIGHTS, "noise", "score_noise", "min_share", "start_rate",
+                 "two_ago", "has_two_ago", "moved", "conf_change", "conf_elo", "rank_log"]
+BEFORE_COLLEGE = ["stars", "rank_log", "conf_elo"]
+
+
+def on_paper(con, graded, raw, seasons_for=None):
     """What each player's grades should look like, using only what was known before the season.
 
-    Returners  last season's grades
-    Transfers  last season's grades, moved up or down for the change in conference strength
-    Freshmen   the average first-year grades of past recruits with the same star rating
-               (also used for second-year recruits who barely played as freshmen)
+    Returners and transfers  predicted from last season's pillars and minutes, the season before
+                             that, recruiting rank, and the strength of the old and new conference
+    Freshmen                 predicted from recruiting stars and rank, and conference strength
+                             (also used for second-year recruits who barely played as freshmen)
+
+    The predictions for a past season are learned from the other seasons, never from itself.
+    `seasons_for(season)` can change which seasons are used.
     """
+    seasons_for = seasons_for or other_seasons
     roster = con.execute(ROSTER_SQL).df().drop_duplicates(["season", "athleteId"])
     strength = conference_strength(con)
     roster = roster.merge(strength, on=["season", "conference"], how="left")
+    roster = roster.merge(con.execute(RECRUITS_SQL).df(), on="athleteId", how="left")
 
     # Last season's grades, from the school where the player logged the most minutes
     last = (graded.sort_values("minutes").drop_duplicates(["season", "athleteId"], keep="last")
-            [["season", "athleteId", "teamId", "team", "conference", "min_share", *GRADES]])
+            [["season", "athleteId", "teamId", "team", "conference", "minutes", "min_share",
+              "start_rate", *GRADES]])
+    two_ago = last[["season", "athleteId", "score"]].rename(columns={"score": "two_ago"})
+    two_ago["season"] += 2
     old_conf = strength.rename(columns={"conf_elo": "old_elo"}).assign(
         season=lambda d: d["season"] - 1)
     last = last.merge(old_conf, on=["season", "conference"], how="left")
     last = last.assign(season=last["season"] + 1).drop(columns="conference")
     paper = roster.merge(last, on=["season", "athleteId"], how="left", suffixes=("", "_old"))
+    paper = paper.merge(two_ago, on=["season", "athleteId"], how="left")
 
     has_last = paper["score"].notna()
     moved = has_last & (paper["teamId"] != paper["teamId_old"])
@@ -360,31 +382,70 @@ def on_paper(con, graded, raw):
         [has_last & ~moved, moved, first_year, fresh],
         ["Returner", "Transfer", "Freshman", "Recruit who barely played"], "No track record")
 
-    # Transfers: measure what a conference change has usually done, then apply it
-    now = graded[["season", "athleteId", "teamId", "score", "min_share", *GRADES[:-1]]]
-    both = paper.merge(now, on=["season", "athleteId", "teamId"], suffixes=("", "_now"))
-    past = both[(both["path"] == "Transfer") & (both["season"] <= YARDSTICK[1])]
-    change = (past["conf_elo"] - past["old_elo"]) / 100
-    ok = change.notna()
-    slope = (np.polyfit(change[ok], (past["score_now"] - past["score"])[ok], 1)[0]
-             if ok.sum() > 50 else 0.0)
-    shift = slope * ((paper["conf_elo"] - paper["old_elo"]) / 100).where(moved, 0).fillna(0)
-    paper[GRADES] = paper[GRADES].add(shift, axis=0).clip(0, 99)
+    average_conf = strength["conf_elo"].mean()
+    paper["conf_change"] = (paper["conf_elo"] - paper["old_elo"]).where(moved, 0).fillna(0)
+    paper["conf_elo"] = paper["conf_elo"].fillna(average_conf)
+    paper["moved"] = moved.astype(float)
+    paper["noise"] = 100 / (paper["minutes"] + 100)  # bigger for smaller samples
+    paper["score_noise"] = paper["score"] * paper["noise"]
+    paper["has_two_ago"] = paper["two_ago"].notna().astype(float)
+    paper["two_ago"] = paper["two_ago"].fillna(paper["score"])
+    rank = paper["class_rank"].fillna(paper["recruit_rank"])
+    paper["rank_log"] = np.log(rank.clip(1, 1000)).fillna(np.log(1000))
 
-    # Freshmen: average first-season grades and playing time by star rating
-    first = both[(both["path"] == "Freshman")
-                 & (both["season"] <= YARDSTICK[1])]
-    by_star = first.groupby("stars")[[f"{g}_now" for g in GRADES]].mean()
-    for g in GRADES:
-        paper.loc[fresh, g] = paper.loc[fresh, "stars"].map(by_star[f"{g}_now"])
-    # Playing time includes recruits who barely played, so it isn't only the success stories
-    minutes = raw[["season", "athleteId", "teamId", "min_share"]]
-    played = paper[first_year
-                   & (paper["season"] <= YARDSTICK[1])].drop(columns="min_share").merge(
-        minutes, on=["season", "athleteId", "teamId"], how="left")
-    star_minutes = played["min_share"].fillna(0).groupby(played["stars"]).mean()
-    paper.loc[fresh, "min_share"] = paper.loc[fresh, "stars"].map(star_minutes)
-    return paper, {"conference_shift_per_100_elo": round(float(slope), 2)}
+    # What actually happened, for the models to learn from
+    keys = ["season", "athleteId", "teamId"]
+    pillars = list(PILLAR_WEIGHTS)
+    now = regulars(graded)[[*keys, *GRADES]].rename(columns={g: f"{g}_now" for g in GRADES})
+    played = raw[[*keys, "min_share"]].rename(columns={"min_share": "min_share_now"})
+    paper = paper.merge(now, on=keys, how="left").merge(played, on=keys, how="left")
+    paper["min_share_now"] = paper["min_share_now"].fillna(0)  # on the roster but never played
+
+    result = paper.copy()
+    for season in paper["season"].unique():
+        this, past = paper["season"] == season, paper["season"].isin(seasons_for(season))
+        for group, learn_from, inputs in ((has_last, has_last, BEFORE_SEASON),
+                                          (fresh, first_year, BEFORE_COLLEGE)):
+            rows, known = this & group, past & learn_from
+            graded_now = known & paper["score_now"].notna()
+            if not rows.any() or graded_now.sum() < 50:
+                continue
+            guess = predict(paper[graded_now], paper[rows], inputs, [f"{p}_now" for p in pillars])
+            minutes = predict(paper[known], paper[rows], inputs, ["min_share_now"])
+            result.loc[rows, "min_share"] = minutes[:, 0].clip(0, 100)
+            for i, pillar in enumerate(pillars):
+                result.loc[rows, pillar] = guess[:, i].clip(0, 99)
+                # Each stat starts from last season's grade, or from the average freshman with
+                # as many stars, and moves by as much as its pillar did
+                for grade in (f"g_{s}" for s in STAT_WEIGHTS[pillar]):
+                    if group is fresh:
+                        typical = paper[graded_now].groupby("stars")[[f"{grade}_now",
+                                                                      f"{pillar}_now"]].mean()
+                        start = paper.loc[rows, "stars"].map(typical[f"{grade}_now"])
+                        before = paper.loc[rows, "stars"].map(typical[f"{pillar}_now"])
+                    else:
+                        start, before = paper.loc[rows, grade], paper.loc[rows, pillar]
+                    result.loc[rows, grade] = (start + guess[:, i] - before).clip(0, 99)
+    has_guess = result["path"] != "No track record"
+    weights = pd.Series(PILLAR_WEIGHTS)
+    result.loc[has_guess, "score"] = (result.loc[has_guess, pillars] @ weights) / weights.sum()
+    return result.drop(columns=[c for c in result if c.endswith("_now")])
+
+
+def other_seasons(season):
+    """Every season in the yardstick with a season before it, except the one being predicted."""
+    return [s for s in range(YARDSTICK[0] + 1, YARDSTICK[1] + 1) if s != season]
+
+
+def predict(past, rows, inputs, targets):
+    """Linear regression with a light penalty, so inputs that barely matter stay near zero."""
+    x, new = past[inputs].to_numpy(float), rows[inputs].to_numpy(float)
+    center, spread = x.mean(axis=0), x.std(axis=0)
+    spread[spread == 0] = 1
+    x, new = (x - center) / spread, (new - center) / spread
+    y = past[targets].to_numpy(float)
+    slopes = np.linalg.solve(x.T @ x + 5 * np.eye(len(inputs)), x.T @ (y - y.mean(axis=0)))
+    return y.mean(axis=0) + new @ slopes
 
 
 # ---------------------------------------------------------------- teams
@@ -443,13 +504,11 @@ def compute(con):
     """Everything the export needs: player grades (actual and on paper) and team scores."""
     raw = add_rates(load_players(con))
     graded = grade_players(raw)
-    # Part-timers get a grade of their own, but it's too noisy to build other scores on
-    paper, notes = on_paper(con, regulars(graded), raw)
-
-    for_teams = regulars(grade_players(raw, TEAM_SCHEDULE))
-    paper_for_teams, _ = on_paper(con, for_teams, raw)
-    return {"raw": raw, "players": graded, "paper": paper,
-            "teams": score_teams(for_teams, paper_for_teams), "notes": notes}
+    paper = on_paper(con, graded, raw)
+    # Part-timers get grades of their own, but those are too noisy to build team scores on
+    for_teams = grade_players(raw, TEAM_SCHEDULE)
+    teams = score_teams(regulars(for_teams), on_paper(con, for_teams, raw))
+    return {"raw": raw, "players": graded, "paper": paper, "teams": teams}
 
 
 def regulars(graded):

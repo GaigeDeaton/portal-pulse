@@ -16,9 +16,9 @@ the same thing as an 85 in 2022.
 
 **Two versions of each score.**
 - **Actual** is how the player or team has performed this season.
-- **On paper** uses only what was known before the season: last year's grades for returning
-  players, last year's grades adjusted for the change in conference for transfers, and how past
-  recruits with the same star rating did as freshmen.
+- **On paper** uses only what was known before the season. For returners and transfers, that's
+  their last two seasons, recruiting rank and any change in conference. For freshmen, it's their
+  recruiting stars and rank and the conference they joined.
 - **The gap** is actual minus on paper.
 """)
 

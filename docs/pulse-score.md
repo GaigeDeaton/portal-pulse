@@ -20,7 +20,7 @@ near the top of that file.
 **Minutes.** A player gets a score at 50 minutes. Below that, scores say almost nothing about how
 the player does next: their correlation with next season's score is 0.17, against about 0.4 from 50 to
 150 minutes and 0.69 above 600. Scores under 150 minutes are marked as rough. They aren't used
-for the yardstick, team scores, on-paper scores or the leaderboard.
+for the yardstick, team scores or the leaderboard.
 
 | Percentile | 1st | 8th | 17th | 30th | 50th | 75th | 90th | 97th | 99.3rd | 99.8th | 99.95th |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -51,21 +51,39 @@ for the yardstick, team scores, on-paper scores or the leaderboard.
 
 Only information from before the season is used.
 
-- **Returners** keep last season's grades.
-- **Transfers** keep last season's grades, adjusted by what past moves between stronger and weaker
-  conferences have usually done to a player's score.
-- **Freshmen** get the average first-year grades of past recruits with the same star rating.
+- **Returners and transfers** are predicted from last season's pillars and minutes, their score
+  the season before that, their recruiting rank, and the strength of their old and new
+  conferences. A small sample last season counts for less.
+- **Freshmen** are predicted from their recruiting stars and rank and the strength of their
+  conference. Second-year players who barely played as freshmen are treated the same way.
 - **Everyone else** (junior college and international newcomers, players who sat out) has no
   on-paper score.
 
-Returning players improve by a little over a point on average, so a gap of +1 is normal for them.
-Height and class year are not used yet.
+These are linear regressions, one for each pillar and one for playing time. The overall score is
+the usual weighted average of the pillars. A past season's predictions are learned from the other
+finished seasons, never from itself. This season's are learned from all of them. Predictions sit
+closer to average than real results do, so stars tend to beat their on-paper score and very low
+scorers tend to miss it.
+
+Year in school and height were tested and didn't help. This test on 2022-23 to 2025-26 used only
+seasons before the one being predicted:
+
+| Correlation with the actual result | Old version | Current version |
+|---|---|---|
+| Returners' scores | 0.71 | 0.75 |
+| Transfers' scores | 0.62 | 0.67 |
+| Freshmen's scores | 0.49 | 0.54 |
+| Team scores vs. final SRS | 0.73 | 0.74 |
+
+The old version kept last season's grades for returners, adjusted them for conference for
+transfers, and gave freshmen the average for their star rating. It learned from every season,
+including the one being predicted, so the comparison slightly favors it.
 
 ## Teams
 
 A team's score averages its players by minutes and then converts that average to the same 0-100
 scale using every team-season from 2020-21 to 2025-26. For the on-paper version, playing time is
-estimated from last season's minutes, or from past recruits for freshmen. Minutes nobody is known
+predicted along with the pillars. Minutes nobody is known
 for go to a typical unrated player. The preseason average is then lined up with how past teams with
 the same average turned out.
 
@@ -94,11 +112,7 @@ Team ratings, awards and draft results are never inputs to a score.
 
 - **Actual team scores** against schedule-adjusted scoring margin (SRS): correlation of 0.85 to
   0.92 in each season from 2021-22 to 2025-26.
-- **On-paper team scores** against the final SRS: 0.65 to 0.77 in the same seasons. The conference
-  adjustment and freshman averages were measured on those seasons, so a true preseason test
-  would come out a little lower.
-- **Players:** on-paper scores have a correlation of about 0.70 with actual scores for returners,
-  0.61 for transfers, and 0.47 for freshmen.
+- **On-paper scores** are tested in the [On paper](#on-paper) section.
 - **NBA draft:** the typical drafted player was in the 98th percentile of that season's scores.
 
 ## Known limits
