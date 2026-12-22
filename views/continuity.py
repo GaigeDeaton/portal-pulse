@@ -1,25 +1,43 @@
-"""Page 1: who plays the minutes? Returners, transfers and freshmen, season by season."""
+"""Roster Lab: who plays the minutes? Returners, transfers and newcomers, season by season."""
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import (AMBER, CHART_CONFIG, CHART_LAYOUT, GRID, MINT, MINT_WHITE, NAVY, SLATE,
-                    load_meta, load_table, season_label)
+from common import (
+    AMBER,
+    CHART_CONFIG,
+    CHART_LAYOUT,
+    GRID,
+    MINT,
+    MINT_WHITE,
+    NAVY,
+    SLATE,
+    load_meta,
+    load_table,
+    season_label,
+    team_picker,
+)
 
 # Each group keeps the same color everywhere
-GROUPS = {"Returning": MINT, "Transfers": AMBER, "Freshmen": MINT_WHITE, "Other": SLATE}
+GROUPS = {"Returning": ("returning_pct", MINT), "Transfers": ("transfers_pct", AMBER),
+          "New to D1": ("new_pct", MINT_WHITE), "Other": ("other_pct", SLATE)}
 
-meta = load_meta()
-team, current = meta["team"], meta["current_season"]
-cont = load_table("continuity").sort_values("season")
-players = load_table("minutes_by_player")
-now = cont[cont["season"] == current].iloc[0]
+st.title("Roster continuity")
+st.markdown("How much of each season's minutes went to players who were already there, "
+            "transfers, and newcomers to Division I.")
 
-st.title(f"{team} roster continuity")
+current = load_meta()["current_season"]
+everyone = load_table("continuity")
+team = team_picker(everyone["team"].unique(), key="continuity_team")
+cont = everyone[everyone["team"] == team].sort_values("season")
+records = pd.concat([load_table(f"teams_{s}") for s in cont["season"]])
+cont = cont.merge(records[["season", "team", "wins", "losses"]], on=["season", "team"], how="left")
+now = cont.iloc[-1]
 st.markdown(
-    f"**Returning players have played {now['returning_pct']:.0f}% of {team}'s minutes "
-    f"in {season_label(current)}.** Transfers have played {now['transfers_pct']:.0f}% "
-    f"and freshmen {now['freshmen_pct']:.0f}%."
+    f"**Returning players account for {now['returning_pct']:.0f}% of {team}'s minutes in "
+    f"{season_label(now['season'])}.** Transfers have {now['transfers_pct']:.0f}% and players "
+    f"new to Division I {now['new_pct']:.0f}%."
 )
 
 
@@ -30,8 +48,8 @@ def row_label(row):
 
 labels = [row_label(row) for row in cont.itertuples()]
 fig = go.Figure()
-for group, color in GROUPS.items():
-    values = cont[f"{group.lower()}_pct"]
+for group, (column, color) in GROUPS.items():
+    values = cont[column]
     fig.add_bar(
         y=labels, x=values, name=group, orientation="h", width=0.55,
         marker=dict(color=color, line=dict(color=NAVY, width=2)),
@@ -41,9 +59,9 @@ for group, color in GROUPS.items():
         textfont=dict(color=NAVY, size=14),
         hovertemplate=f"{group}: %{{x:.1f}}% of minutes<extra></extra>",
     )
-fig.update_layout(**CHART_LAYOUT, barmode="stack", height=430,
+fig.update_layout(**CHART_LAYOUT, barmode="stack", height=100 + 55 * len(cont),
                   margin=dict(l=0, r=8, t=40, b=30))
-fig.update_xaxes(range=[0, 101], ticksuffix="%", tickvals=[0, 25, 50, 75, 100],
+fig.update_xaxes(range=[0, 106], ticksuffix="%", tickvals=[0, 25, 50, 75, 100],
                  gridcolor=GRID, zeroline=False, fixedrange=True)
 fig.update_yaxes(autorange="reversed", fixedrange=True)
 
@@ -54,19 +72,20 @@ with st.expander("See the numbers as a table"):
     table = cont.assign(season=cont["season"].map(season_label),
                         record=cont["wins"].astype(str) + "-" + cont["losses"].astype(str))
     st.dataframe(
-        table[["season", "record"] + [f"{g.lower()}_pct" for g in GROUPS]],
+        table[["season", "record", *(c for c, _ in GROUPS.values())]],
         hide_index=True,
         column_config={
             "season": "Season", "record": "Record",
-            **{f"{g.lower()}_pct": st.column_config.NumberColumn(g, format="%.1f%%")
-               for g in GROUPS},
+            **{c: st.column_config.NumberColumn(g, format="%.1f%%")
+               for g, (c, _) in GROUPS.items()},
         },
     )
 
 st.subheader("Who is in each group")
 st.caption("Each player's share of the team's total minutes that season.")
 season = st.selectbox("Season", sorted(cont["season"], reverse=True), format_func=season_label)
-roster = players[players["season"] == season]
+roster = load_table(f"rosters_{season}")
+roster = roster[roster["team"] == team]
 st.dataframe(
     roster[["player", "player_group", "minutes_pct"]],
     hide_index=True,
@@ -83,11 +102,11 @@ with st.expander("How this is measured"):
 - **Returning**: played for {team} the season before.
 - **Transfers**: first season at {team}, with earlier Division I stats at another school or
   a transfer portal entry naming {team} as the destination.
-- **Freshmen**: in {team}'s most recent recruiting class.
-- **Other**: everyone else, mostly walk-ons. A player who sat out the previous season
-  without playing a minute also lands here.
+- **New to D1**: first season on a Division I roster. Mostly freshmen, plus junior college and
+  international newcomers.
+- **Other**: everyone else, mostly players who sat out the previous season.
 
-Each share is that group's minutes divided by all minutes {team} players have logged that
-season. {season_label(current)} is still being played, so its numbers will move.
+Each share is that group's minutes divided by all minutes {team} players logged that season.
+{season_label(current)} is still being played, so its numbers will move.
 """
     )
