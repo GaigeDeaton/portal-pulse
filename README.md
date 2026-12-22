@@ -7,19 +7,20 @@ data. This is the code behind the dashboard for
 [Portal Pulse Sports](https://www.youtube.com/@portalpulsesports), built with Python, DuckDB and
 Streamlit.
 
-![Arkansas roster continuity page](docs/images/continuity.png)
+![Player Pulse Score page](docs/images/player-pulse.png)
 
 ## What it shows
 
-The first version covers Arkansas men's basketball. Pulse Scores come later.
+Every Division I men's basketball team and player, from 2021-22 to today.
 
-| Page | Question it answers |
+| Section | Pages |
 |---|---|
-| Roster continuity | How much of each season's minutes went to returning players, transfers and freshmen? |
-| Freshman benchmark | Is each freshman ahead of or behind past recruits with the same star rating? |
+| Pulse Score | Every team and player on one 0-100 scale: how they look on paper before the season, how they have actually played, and the gap |
+| Stats | Sortable team and player stats with season, conference, position and minutes filters |
+| Roster Lab | How any roster was built (returning players, transfers, newcomers), and how its freshmen compare with past recruits |
 
-[Data files and definitions](docs/data.md) explains how players are grouped, how the benchmark
-works, and the known limits.
+The [Pulse Score method](docs/pulse-score.md) covers every stat, weight and test. The pillar
+weights are provisional. [Data files and definitions](docs/data.md) covers everything else.
 
 ## How it works
 
@@ -39,7 +40,7 @@ Live dashboard
 The dashboard never calls the API and never sees the lake. It only reads the small files in
 `data/`, so it stays fast, needs no API key, and publishes analysis instead of raw data.
 
-If the export finds a problem, such as minute shares that don't add up to 100%, it stops
+If the export finds a problem, such as a score outside the scale, it stops
 before publishing and the last good version stays live.
 
 ## What's in the repo
@@ -48,11 +49,14 @@ before publishing and the last good version stays live.
 |---|---|
 | [`app.py`](app.py) | Starts the app: page menu, logo and footer |
 | [`views/`](views) | One file per page |
+| [`cards.py`](cards.py) | The Pulse Score card, shared by the team and player pages |
 | [`common.py`](common.py) | Brand colors, chart settings and data loading |
-| [`scripts/export_dashboard.py`](scripts/export_dashboard.py) | Turns the lake into the files in `data/`, checks them, and pushes |
+| [`scripts/export_dashboard.py`](scripts/export_dashboard.py) | The daily job: builds the tables, checks them, and pushes |
+| [`scripts/pulse_score.py`](scripts/pulse_score.py) | Calculates the Pulse Scores |
+| [`scripts/tables.py`](scripts/tables.py) | Builds the summary tables |
 | [`data/`](data) | The summary files the app reads |
 | [`tests/`](tests) | Checks the export rules on made-up data and opens every page |
-| [`docs/`](docs) | Data definitions, and the [setup guide](docs/setup.md) for deploying and daily updates |
+| [`docs/`](docs) | Method, data definitions, and the [setup guide](docs/setup.md) for deploying and daily updates |
 
 ## Run it yourself
 

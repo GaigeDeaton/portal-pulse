@@ -1,7 +1,10 @@
 {
-  "team": "Arkansas",
   "first_season": 2022,
   "current_season": 2027,
   "data_through": "2026-12-20",
-  "min_minutes": 100
+  "yardstick": [
+    2021,
+    2026
+  ],
+  "freshman_minutes": 100
 }

@@ -11,10 +11,21 @@ st.set_page_config(page_title="Portal Pulse", page_icon="assets/icon.png", layou
 st.logo("assets/logo.png", size="large", link="https://www.youtube.com/@portalpulsesports")
 
 page = st.navigation(
-    [
-        st.Page("views/continuity.py", title="Roster continuity", default=True),
-        st.Page("views/freshmen.py", title="Freshman benchmark"),
-    ],
+    {
+        "Pulse Score": [
+            st.Page("views/team_pulse.py", title="Teams", default=True),
+            st.Page("views/player_pulse.py", title="Players"),
+            st.Page("views/method.py", title="How it works"),
+        ],
+        "Stats": [
+            st.Page("views/team_stats.py", title="Team stats"),
+            st.Page("views/player_stats.py", title="Player stats"),
+        ],
+        "Roster Lab": [
+            st.Page("views/continuity.py", title="Roster continuity"),
+            st.Page("views/freshmen.py", title="Freshman benchmark"),
+        ],
+    },
     position="top",
 )
 page.run()

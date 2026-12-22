@@ -4,6 +4,8 @@ raw/
 *.duckdb
 *.duckdb.*
 *.parquet
+# The one exception: the small summary tables the app reads.
+!data/*.parquet
 
 # --- Secrets ---
 .env

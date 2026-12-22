@@ -1,4 +1,4 @@
-"""Page 2: are the freshmen ahead of or behind other recruits with the same star rating?"""
+"""Roster Lab: are the freshmen ahead of or behind other recruits with the same star rating?"""
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -15,6 +15,7 @@ from common import (
     load_meta,
     load_table,
     season_label,
+    team_picker,
 )
 
 # What the reader picks -> the column in the data, and how to talk about it
@@ -25,17 +26,17 @@ METRICS = {
 }
 
 meta = load_meta()
-team, current, floor = meta["team"], meta["current_season"], meta["min_minutes"]
-freshmen = load_table("team_freshmen")
+current, floor = meta["current_season"], meta["freshman_minutes"]
+everyone = load_table("freshmen")
 benchmark = load_table("freshman_benchmark")
 
 st.title("Freshmen vs. their star rating")
-st.markdown(
-    f"How {team}'s freshmen compare with the average first-year player who had the "
-    "same number of recruiting stars."
-)
+st.markdown("How each ranked freshman compares with the average first-year player who had the "
+            "same number of recruiting stars.")
 
-left, right = st.columns(2)
+first, left, right = st.columns(3)
+team = team_picker(everyone["team"].unique(), first, key="freshman_team")
+freshmen = everyone[everyone["team"] == team]
 choice = left.selectbox("Stat", list(METRICS))
 season = right.selectbox("Freshman season", sorted(freshmen["season"].unique(), reverse=True),
                          format_func=season_label)
@@ -78,9 +79,8 @@ else:
         marker=dict(color=MINT, size=15, line=dict(color=NAVY, width=2)),
         text=[f"{v:.1f}" for v in shown[column]], textposition="top center",
         textfont=dict(color=PAPER, size=13), cliponaxis=False,
-        customdata=shown[["games", "minutes"]],
-        hovertemplate=f"%{{x:.1f}} {unit}<br>%{{customdata[0]}} games, "
-                      "%{customdata[1]} minutes<extra></extra>",
+        customdata=shown["games"],
+        hovertemplate=f"%{{x:.1f}} {unit}<br>%{{customdata}} games<extra></extra>",
     )
     fig.update_layout(**CHART_LAYOUT, height=110 + 66 * len(shown),
                       margin=dict(l=0, r=16, t=70, b=40))
@@ -101,7 +101,7 @@ if season == current:
 with st.expander("See the numbers as a table"):
     st.dataframe(
         rows[["player", "stars", "ranking", "games", column, "average", "p25", "p75"]],
-        hide_index=True,
+        hide_index=True, placeholder="n/a",
         column_config={
             "player": "Player", "stars": "Stars", "ranking": "National rank", "games": "Games",
             column: st.column_config.NumberColumn(choice, format="%.1f"),
