@@ -1,0 +1,27 @@
+# --- Data that must never be published ---
+# Raw CollegeBasketballData.com pulls and the lake stay on the local machine.
+raw/
+*.duckdb
+*.duckdb.*
+*.parquet
+
+# --- Secrets ---
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Editors, macOS, logs ---
+.vscode/
+.idea/
+.DS_Store
+*.log

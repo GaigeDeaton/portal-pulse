@@ -1,0 +1,4 @@
+# Extra packages for the export script and the tests (not needed by the live app).
+-r requirements.txt
+duckdb
+pytest
