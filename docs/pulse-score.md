@@ -37,7 +37,7 @@ for the yardstick, team scores or the leaderboard.
 | Playmaking | assist rate 40, turnover rate 25, assists vs. usage 20, assists per 40 15 |
 | Rebounding | defensive rebound rate 40, offensive rebound rate 35, rebounds per 40 15, tip-ins per 40 10 |
 | Defense | steals and blocks per 40 (guards 20/10, forwards 15/15, centers 10/20), fouls per 40 5, defensive rating 30, defensive win shares per 40 25, team shot defense 10 |
-| Impact | PORPAG 35, win shares per 40 25, net rating 15, offensive win shares per 40 10, share of minutes 7.5, share of starts 7.5 |
+| Impact | PORPAG 55, offensive win shares per 40 15, win shares per 40 10, net rating 5, share of minutes 7.5, share of starts 7.5 |
 
 - **Shot zones** (threes, rim, mid-range) are half accuracy and half volume. A zone counts only
   with at least 15 attempts that make up at least 10% of the player's shots. Otherwise its weight
@@ -70,14 +70,15 @@ seasons before the one being predicted:
 
 | Correlation with the actual result | Old version | Current version |
 |---|---|---|
-| Returners' scores | 0.71 | 0.75 |
-| Transfers' scores | 0.62 | 0.67 |
-| Freshmen's scores | 0.49 | 0.54 |
-| Team scores vs. final SRS | 0.73 | 0.74 |
+| Returners' scores | 0.71 | 0.76 |
+| Transfers' scores | 0.62 | 0.68 |
+| Freshmen's scores | 0.49 | 0.57 |
+| Team scores vs. final SRS | 0.73 | 0.75 |
 
 The old version kept last season's grades for returners, adjusted them for conference for
 transfers, and gave freshmen the average for their star rating. It learned from every season,
-including the one being predicted, so the comparison slightly favors it.
+including the one being predicted, so the comparison slightly favors it. A small part of the gain
+(0.01 to 0.03) comes from the Impact weights changing at the same time.
 
 ## Teams
 
@@ -94,24 +95,30 @@ with different schedule adjustments. Two outside checks decided it: how high All
 and how well last season's player scores predict this season's team results. The choice was then
 checked on 2025-26, which the search did not use.
 
-| 2025-26 check | Before | After |
-|---|---|---|
-| First and second team All-Americans in the top 15 players (of 11) | 5 | 6 |
-| All-Americans, including honorable mentions, in the top 50 (of 25) | 20 | 22 |
-| Last season's player scores vs. this season's team results | 0.749 | 0.760 |
-| Team scores (before converting to 0-100) vs. SRS | 0.911 | 0.927 |
+The stat weights inside each pillar were tested next. Only the Impact pillar had a mix that
+clearly beat the original, by leaning more on PORPAG. It did better in all four tuning seasons and
+in 2025-26, so it was adopted. The other pillars kept their original weights.
+
+| 2025-26 check | Before | New pillar weights | New Impact weights too |
+|---|---|---|---|
+| First and second team All-Americans in the top 15 players (of 11) | 5 | 6 | 7 |
+| All-Americans, including honorable mentions, in the top 50 (of 25) | 20 | 22 | 22 |
+| Last season's player scores vs. this season's team results | 0.749 | 0.760 | 0.765 |
+| Team scores (before converting to 0-100) vs. SRS | 0.911 | 0.927 | 0.936 |
 
 The gains are real but modest, and many nearby weights did almost as well. A bigger schedule
 adjustment ranked All-Americans higher still but made scores worse at predicting team results,
 so 0.30 is a compromise. Giving extra credit for playing time, or pulling small samples harder,
-did not help. All-America voters lean toward big programs, so that check isn't neutral.
+did not help. Neither did on-court impact (how the team does with a player on the floor, adjusted
+for the other nine), measured from play-by-play: it added no more than knowing how good the team
+is. All-America voters lean toward big programs, so that check isn't neutral.
 
 ## How well it works
 
 Team ratings, awards and draft results are never inputs to a score.
 
-- **Actual team scores** against schedule-adjusted scoring margin (SRS): correlation of 0.85 to
-  0.92 in each season from 2021-22 to 2025-26.
+- **Actual team scores** against schedule-adjusted scoring margin (SRS): correlation of 0.88 to
+  0.93 in each season from 2021-22 to 2025-26.
 - **On-paper scores** are tested in the [On paper](#on-paper) section.
 - **NBA draft:** the typical drafted player was in the 98th percentile of that season's scores.
 

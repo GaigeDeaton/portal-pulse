@@ -58,8 +58,8 @@ PILLARS = {
         "g_stl40": "Steals per 40", "g_blk40": "Blocks per 40",
         "g_team_def": "Team shot defense", "g_pf40": "Avoiding fouls"}),
     "Impact": (30, {
-        "g_porpag": "Points over replacement", "g_ws40": "Win shares per 40",
-        "g_net": "Net rating", "g_ows40": "Offensive win shares per 40",
+        "g_porpag": "Points over replacement", "g_ows40": "Offensive win shares per 40",
+        "g_ws40": "Win shares per 40", "g_net": "Net rating",
         "g_min_share": "Share of minutes", "g_start_rate": "Starts"}),
 }
 

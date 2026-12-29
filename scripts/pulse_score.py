@@ -50,7 +50,7 @@ STAT_WEIGHTS = {
     "Rebounding": {"drb_pct": 40, "orb_pct": 35, "reb40": 15, "tip40": 10},
     # The 30/25/10 split of the last three is provisional.
     "Defense": {"stl40": None, "blk40": None, "pf40": 5, "drtg": 30, "dws40": 25, "team_def": 10},
-    "Impact": {"porpag": 35, "ws40": 25, "net": 15, "ows40": 10, "min_share": 7.5,
+    "Impact": {"porpag": 55, "ows40": 15, "ws40": 10, "net": 5, "min_share": 7.5,
                "start_rate": 7.5},
 }
 STEAL_BLOCK_WEIGHTS = {"Guard": (20, 10), "Forward": (15, 15), "Center": (10, 20)}
