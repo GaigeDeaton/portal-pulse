@@ -44,6 +44,8 @@ def test_app_and_pipeline_agree_on_weights_and_bands():
 
     import common
     assert {p: w for p, (w, _) in common.PILLARS.items()} == pulse_score.PILLAR_WEIGHTS
+    assert common.MIN_MINUTES == pulse_score.MIN_MINUTES
+    assert common.REGULAR_MINUTES == pulse_score.REGULAR_MINUTES
     assert [(low, name) for low, name, _ in common.BANDS] == pulse_score.BANDS
     for pillar, (_, stats) in common.PILLARS.items():
         assert set(stats) == {f"g_{s}" for s in pulse_score.STAT_WEIGHTS[pillar]}

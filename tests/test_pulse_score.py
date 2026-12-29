@@ -75,3 +75,27 @@ def test_unlisted_position_goes_by_height():
                        "height": [74, 79, 83, 73, 84, None]})
     assert ps.position_group(df).tolist() == [
         "Guard", "Forward", "Center", "Guard", "Center", "Forward"]
+
+
+def test_part_timers_do_not_move_anyone_elses_grade():
+    regulars = pd.DataFrame({"season": 2024, "group": "Guard", "schedule": 0.0,
+                             "minutes": 500, "pts40": range(100)})
+    part_timers = regulars.assign(minutes=60, pts40=50)
+    alone = ps.grade_stat(regulars, "pts40")
+    mixed = ps.grade_stat(pd.concat([regulars, part_timers], ignore_index=True), "pts40")
+    assert mixed[:100].tolist() == alone.tolist()
+
+
+def test_a_season_never_trains_its_own_forecast():
+    assert 2024 not in ps.other_seasons(2024)
+    # A season still being played learns from every finished season
+    assert ps.other_seasons(2027) == list(range(ps.YARDSTICK[0] + 1, ps.YARDSTICK[1] + 1))
+
+
+def test_predict_recovers_a_simple_pattern():
+    rng = np.random.default_rng(1)
+    past = pd.DataFrame({"last": rng.normal(75, 5, 500), "flat": 1.0})
+    past["now"] = 10 + 0.8 * past["last"]
+    rows = pd.DataFrame({"last": [70.0, 80.0], "flat": 1.0})
+    guess = ps.predict(past, rows, ["last", "flat"], ["now"])[:, 0]
+    assert guess == pytest.approx([66, 74], abs=0.2)

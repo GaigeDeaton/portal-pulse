@@ -9,7 +9,7 @@ with `pd.read_parquet`.
 | File | One row per | What's in it |
 |---|---|---|
 | `teams_<season>` | team | record, ratings, shooting and rebounding rates, Pulse Score, pillars, on-paper versions |
-| `players_<season>` | player with 100+ minutes | per-game and advanced stats, Pulse Score, pillars and stat grades, on-paper versions |
+| `players_<season>` | player on a roster, including those who haven't played | per-game and advanced stats, Pulse Score, pillars and stat grades, on-paper versions |
 | `rosters_<season>` | player | how the player got to the team, and share of team minutes |
 | `continuity` | team and season | share of minutes by group |
 | `freshmen` | ranked freshman | stars, national rank, minutes, usage, offensive rating |

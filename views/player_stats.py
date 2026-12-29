@@ -1,8 +1,8 @@
-"""Player stats explorer: every rotation player in Division I, sortable and filterable."""
+"""Player stats explorer: everyone who has played in Division I, sortable and filterable."""
 
 import streamlit as st
 
-from common import load_table, partial_season_note, season_picker
+from common import load_table, minutes_played, partial_season_note, season_picker
 
 BASIC = {"mpg": "Min", "ppg": "Pts", "rpg": "Reb", "apg": "Ast", "spg": "Stl", "bpg": "Blk",
          "topg": "TO", "fg_pct": "FG%", "three_pct": "3P%", "ft_pct": "FT%"}
@@ -10,10 +10,13 @@ ADVANCED = {"usage": "Usage", "ts": "TS%", "efg": "eFG%", "ortg": "Off. rating",
             "drtg": "Def. rating", "porpag": "PORPAG", "ast_pct": "Ast%", "tov_pct": "TO%",
             "orb_pct": "Off. reb%", "drb_pct": "Def. reb%"}
 
+LEADER_MINUTES = 100  # national lists skip tiny samples; picking a team or a name shows everyone
+
 st.title("Player stats")
 one, two, three = st.columns(3)
 season = season_picker(one)
 players = load_table(f"players_{season}")
+players = players[players["games"] > 0]
 conferences = two.multiselect("Conference", sorted(players["conference"].unique()),
                               placeholder="All conferences")
 pool = players[players["conference"].isin(conferences)] if conferences else players
@@ -23,7 +26,7 @@ four, five, six = st.columns(3)
 positions = four.multiselect("Position", ["Guard", "Forward", "Center"],
                              placeholder="All positions")
 search = five.text_input("Player name", placeholder="Search")
-minutes = six.slider("Minimum minutes per game", 0, 35, 10)
+minutes = six.slider("Minimum minutes per game", 0, 35, 0)
 
 if teams:
     pool = pool[pool["team"].isin(teams)]
@@ -32,6 +35,8 @@ if positions:
 if search:
     pool = pool[pool["player"].str.contains(search.strip(), case=False, regex=False)]
 pool = pool[pool["mpg"] >= minutes]
+if not teams and not search:
+    pool = pool[minutes_played(pool) >= LEADER_MINUTES]
 
 view = st.segmented_control("Stats", ["Per game", "Advanced"], default="Per game")
 columns = ADVANCED if view == "Advanced" else BASIC
@@ -52,6 +57,7 @@ else:
                for c, label in columns.items()},
         },
     )
-st.caption(f"{len(pool):,} players with at least 100 minutes this season. Click a column name to "
-           "sort. PORPAG is points over a replacement player per adjusted game.")
+st.caption(f"{len(pool):,} players. Pick a team or search a name to include players under "
+           f"{LEADER_MINUTES} minutes. Click a column name to sort. "
+           "PORPAG is points over a replacement player per adjusted game.")
 partial_season_note(season)
